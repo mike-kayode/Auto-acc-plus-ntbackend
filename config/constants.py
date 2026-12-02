@@ -4,17 +4,17 @@ EXNESS_URL = "https://my.exness.com/pa/trading/accounts"
 # state-based waits instead of fixed delays).
 import re
 
-ACCOUNTS_SIGNAL = re.compile("trading accounts|open account", re.I)
+ACCOUNTS_SIGNAL = re.compile("my accounts|trading accounts|open account|create account", re.I)
 # Default account configuration. The live values come from `.env` via
 # config.settings.Settings (NICKNAME, DEMO_DEPOSIT, MAX_LEVERAGE) - these
 # constants are only the fallback defaults for a fresh setup.
-NICKNAME = "NairaTrader 1.5M"
+NICKNAME = "NairaTrader 500K"
 ACCOUNT_MODE = "DEMO"
 ACCOUNT_TYPE = "PRO"
 PLATFORM = "MT5"
 CURRENCY = "NGN"
-DEMO_DEPOSIT = 1_500_000
-MAX_LEVERAGE = "1:100"
+DEMO_DEPOSIT = 500_000
+MAX_LEVERAGE = "1:50"
 PASSWORD_PREFIX = "$Manager"
 MAX_PASSWORD_DIGITS = 5
 # Browser modes: "launch" (Playwright launches Chrome with a dedicated

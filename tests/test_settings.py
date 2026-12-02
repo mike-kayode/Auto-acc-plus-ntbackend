@@ -7,9 +7,14 @@ from config.settings import Settings
 
 def test_default_settings_are_valid():
     settings = Settings()
+    assert settings.export_directory == Path("./reports")
     assert settings.account_type == "PRO"
-    assert settings.demo_deposit == 1_500_000
-    assert settings.nickname == "NairaTrader 1.5M"
+    assert settings.account_mode == "DEMO"
+    assert settings.platform == "MT5"
+    assert settings.currency == "NGN"
+    assert settings.demo_deposit == 500_000
+    assert settings.nickname == "NairaTrader 500K"
+    assert settings.max_leverage == "1:50"
 
 
 def test_invalid_workflow_configuration_is_rejected():
@@ -41,6 +46,30 @@ def test_custom_account_configuration_is_accepted():
     assert settings.platform == "MT5"
     assert settings.currency == "NGN"
     assert settings.password_prefix == "$Manager"
+
+
+def test_requested_demo_account_configuration_is_accepted():
+    settings = Settings(
+        account_type="PRO",
+        account_mode="DEMO",
+        platform="MT5",
+        nickname="NairaTrader 500K",
+        currency="NGN",
+        demo_deposit=500_000,
+        max_leverage="1:50",
+    )
+    assert settings.model_dump(include={
+        "account_type", "account_mode", "platform", "nickname",
+        "currency", "demo_deposit", "max_leverage",
+    }) == {
+        "account_type": "PRO",
+        "account_mode": "DEMO",
+        "platform": "MT5",
+        "nickname": "NairaTrader 500K",
+        "currency": "NGN",
+        "demo_deposit": 500_000,
+        "max_leverage": "1:50",
+    }
 
 
 @pytest.mark.parametrize(

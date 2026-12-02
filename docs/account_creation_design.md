@@ -4,6 +4,35 @@
 
 Process one demo MT5 Pro account through the visible Exness UI after the operator has manually authenticated. The worker must stop for manual review when the UI, session, or result is uncertain.
 
+## Requested account configuration
+
+The default configuration for this workflow is:
+
+| Field | Value |
+|---|---|
+| Account type | Pro |
+| Account mode | Demo |
+| Platform | MT5 |
+| Nickname | `NairaTrader 500K` |
+| Currency | NGN |
+| Starting balance | 500,000 |
+| Leverage | 1:50 |
+
+These are demo-account settings; they do not authorize a live account or a real-money deposit. The default `TEST_MODE=true` still prevents the final create action in the worker.
+
+## Interface recognition
+
+The worker expects the manually authenticated Exness trading-accounts page, then follows this sequence:
+
+1. Detect the accounts list and explicitly select Demo; the current page can default to Real.
+2. Record the current demo-account identifiers.
+3. Open the account-type picker and choose Pro.
+4. Verify the selected account type before continuing.
+5. On the setup form, verify Demo mode and configure NGN, 500,000, MT5, 1:50, and the nickname.
+6. Validate all form values before the guarded final submission.
+
+The account-type picker has appeared in two markup revisions. The current React-Native-Web picker uses `data-testid` hooks and an inner `account-row-radio-mark` to indicate selection; the legacy picker uses `data-test` and may expose a `Mui-checked` class or native radio. The page adapter accepts both attribute spellings and verifies the selected row rather than relying on a screenshot or generated CSS class. The current Personal Area labels the account list “My accounts,” defaults to the Real tab, and names its action “Create account”; select Demo first or the picker opens with `server=real`. After continuing, the current form route is `/pa/new-account/platform/Pro/demo?server=demo` (the older route used `/mt5/pro/demo`). Its final action is labeled “Create Demo account.” The setup form prefers stable hooks and falls back to accessible labels. These selector variants are covered by local DOM-replica tests.
+
 ## Pseudocode
 
 ```text
@@ -16,9 +45,10 @@ START
 
   create one batch with one pending job
   claim the job
-  capture the current account-number set as BASELINE
+  select Demo on the accounts list
+  capture the current demo account-number set as BASELINE
 
-  click Open account
+  click Create account
   wait for account-type page
   scroll Pro option into view
   select Pro
@@ -53,7 +83,7 @@ START
   reconcile AFTER minus BASELINE
   if exactly one new account:
       extract MT5 number from visible account data
-      append MT5 number + the exact current-job password to report/accounts.csv
+      append account number + the exact current-job password + leverage + nickname to reports/report.csv
       flush, reopen, and verify the exact row
       persist verified account and SUCCESS
       only then start the next job
@@ -97,4 +127,4 @@ For every job, capture the current account-card numbers as `before_accounts` bef
 
 After creation, return to the trading-account list and capture the account-card numbers again. The new MT5 account is the unique number in `after_accounts - before_accounts`; never select by position, expansion state, or a previously stored number. If there is no unique number, or the job password is unavailable, stop at `MANUAL_REVIEW` without writing a record.
 
-Append the triple to `report/accounts.csv` with the header `MT5 Number,Password,Nickname`. Flush the file, reopen it, and confirm the new MT5 number, its exact password, and the configured nickname occur on the same row. Retry a failed write before manual review. Do not start another account until this verification succeeds and the job is `SUCCESS`.
+Append the row to `reports/report.csv` with the header `MT5 Number,Password,Leverage,Account Nickname`. Flush the file, reopen it, and confirm the new MT5 number, its exact password, configured leverage, and nickname occur on the same row. Retry a failed write before manual review. Do not start another account until this verification succeeds and the job is `SUCCESS`.

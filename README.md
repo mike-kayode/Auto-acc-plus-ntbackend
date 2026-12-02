@@ -8,12 +8,14 @@ The eventual worker is designed for a visible, manually authenticated browser se
 
 ## Requirements
 
-- Windows 10/11
+- Windows 10/11 or macOS
 - Python 3.12 or newer
-- PowerShell
+- PowerShell on Windows; Terminal with zsh/bash on macOS
 - Real Google Chrome installed (the worker attaches to it, no Playwright browser download needed in attach mode)
 
 ## Installation
+
+### Windows
 
 ```powershell
 py -m venv venv
@@ -21,10 +23,27 @@ venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
 
-Copy `.env.example` to `.env`. Set `ENCRYPTION_KEY` to a locally generated Fernet key when using encrypted job data:
+### macOS
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -r requirements.txt
+```
+
+If you do not already have `.env`, copy `.env.example` to `.env`. Set
+`ENCRYPTION_KEY` in `.env` to a locally generated Fernet key when using encrypted job data:
+
+Windows:
 
 ```powershell
 py -c "from services.encryption_service import EncryptionService; print(EncryptionService.generate_key())"
+```
+
+macOS:
+
+```bash
+python3 -c "from services.encryption_service import EncryptionService; print(EncryptionService.generate_key())"
 ```
 
 Keep the key private and never commit `.env`.
@@ -37,12 +56,12 @@ changed freely - everything else (`ACCOUNT_MODE=DEMO`, `ACCOUNT_TYPE=PRO`,
 
 ```dotenv
 # Any nickname for the accounts
-NICKNAME=NairaTrader 1.5M
+NICKNAME=NairaTrader 500K
 # Account size - any positive amount in NGN
-DEMO_DEPOSIT=1500000
+DEMO_DEPOSIT=500000
 # Leverage - any option the Exness form offers, e.g. 1:50, 1:100, 1:500,
 # 1:1000, 1:2000 or 1:Unlimited
-MAX_LEVERAGE=1:100
+MAX_LEVERAGE=1:50
 ```
 
 The startup panel echoes the active values before any browser work starts, and
@@ -67,6 +86,18 @@ powershell -ExecutionPolicy Bypass -File tools/launch_chrome_debug.ps1
 py main.py
 ```
 
+On macOS, use Terminal/zsh instead of PowerShell:
+
+```bash
+# Terminal 1: open a separate debug Chrome window; normal Chrome stays open
+chmod +x tools/launch_chrome_debug.sh
+./tools/launch_chrome_debug.sh
+
+# Log in to Exness in that window and keep it open.
+# Terminal 2:
+python3 main.py
+```
+
 `BROWSER_MODE=attach` (default in `.env`) connects to
 `BROWSER_CDP_ENDPOINT=http://127.0.0.1:9222` and reuses whichever tab is
 already on Exness, so it never forces a fresh login. Closing the worker only
@@ -79,6 +110,8 @@ Fallback (old behaviour, more likely to hit the Google block):
 py main.py
 ```
 
+On macOS, use `python3 main.py`.
+
 The worker validates the fixed workflow configuration, opens the Exness trading accounts page, and waits for manual login. It never enters credentials or interacts with CAPTCHA, MFA, or security challenges.
 
 `TEST_MODE=true` is the default and prevents the final account-creation click after form validation. Set `TEST_MODE=false` only after inspecting the live DOM and completing controlled testing. Live mode requires a valid local `ENCRYPTION_KEY`.
@@ -89,19 +122,21 @@ The worker validates the fixed workflow configuration, opens the Exness trading 
 py -m pytest -q
 ```
 
+On macOS, use `python3 -m pytest -q`.
+
 The tests cover exact workflow configuration, `$Manager` plus five digits password generation, Fernet round trips, SQLite foreign keys, transactions, job claiming, verified-account persistence, state transitions, and zero/one/multiple-account reconciliation.
 
 ## Local data
 
 - `database/worker.db` is the authoritative SQLite source and is ignored by Git.
-- `report/accounts.csv` is the append-only completed-account report and is ignored by Git. `screenshots/` is reserved for manual-review captures and is ignored by Git.
+- `reports/report.csv` is the append-only completed-account report with columns `MT5 Number,Password,Leverage,Account Nickname`; it is ignored by Git. `screenshots/` is reserved for manual-review captures and is ignored by Git.
 - `browser_profile/` and `logs/` are reserved for later phases and are ignored by Git.
 
 The database tables are `batches`, `jobs`, `created_accounts`, and `events`. A created account is inserted only after external account-list reconciliation finds exactly one new MT5 identifier. Submission errors are treated as uncertain and become `MANUAL_REVIEW`; the worker never automatically clicks Create again.
 
 ## Browser setup
 
-Attach mode (default): no Playwright browser download needed - it uses your installed Chrome at `C:\Program Files\Google\Chrome\Application\chrome.exe` via `tools/launch_chrome_debug.ps1`.
+Attach mode (default): no Playwright browser download needed - it uses your installed Chrome via `tools/launch_chrome_debug.ps1` on Windows or `tools/launch_chrome_debug.sh` on macOS.
 
 Launch mode fallback: install the browser Playwright launches with:
 
@@ -113,4 +148,4 @@ In launch mode the browser profile is stored locally under `browser_profile/goog
 
 ## Recovery and exports
 
-On startup, interrupted jobs are compared with their saved baseline. Exactly one new account can be recovered; zero or multiple candidates require manual review. After each creation, the new MT5 number is paired with the exact `$Manager` password generated for that job and appended to `report/accounts.csv`; the file is reopened and verified before the job becomes `SUCCESS` or the next account starts. Missing accounts, missing passwords, or failed report verification stop the batch for manual review.
+On startup, interrupted jobs are compared with their saved baseline. Exactly one new account can be recovered; zero or multiple candidates require manual review. After each creation, the new MT5 number, exact `$Manager` password, leverage, and nickname are appended to `reports/report.csv`; the file is reopened and verified before the job becomes `SUCCESS` or the next account starts. Missing accounts, missing passwords, or failed report verification stop the batch for manual review.

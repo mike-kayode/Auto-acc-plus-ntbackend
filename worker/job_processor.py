@@ -50,6 +50,9 @@ class JobProcessor:
 			if "my.exness.com/pa/trading/accounts" not in (page.url or "").lower():
 				await open_accounts_page(page, self.settings.exness_url)
 			await accounts_page.wait_until_loaded()
+			# The current Personal Area defaults to the Real tab. Select Demo
+			# before opening the picker so its server query is `demo`.
+			await accounts_page.select_demo()
 			# Spec section 3: capture existing account IDs first.
 			baseline = await accounts_page.get_account_identifiers()
 			self.jobs.set_baseline(job_id, json.dumps(sorted(baseline)))
@@ -125,7 +128,10 @@ class JobProcessor:
 			report_error = None
 			for _ in range(3):
 				try:
-					path = save_account_and_verify(mt5_number, password, self.settings.nickname, self.settings.export_directory)
+					path = save_account_and_verify(
+						mt5_number, password, self.settings.max_leverage,
+						self.settings.nickname, self.settings.export_directory,
+					)
 					report_error = None
 					break
 				except (OSError, ValueError) as error:

@@ -76,7 +76,10 @@ class WorkerManager:
 				password = EncryptionService(self.settings.encryption_key).decrypt(job["password_encrypted"])
 				for _ in range(3):
 					try:
-						save_account_and_verify(result.candidate, password, self.settings.nickname, self.settings.export_directory)
+						save_account_and_verify(
+							result.candidate, password, self.settings.max_leverage,
+							self.settings.nickname, self.settings.export_directory,
+						)
 						break
 					except (OSError, ValueError):
 						continue
@@ -143,7 +146,10 @@ class WorkerManager:
 			password = EncryptionService(self.settings.encryption_key).decrypt(job["password_encrypted"])
 			for _ in range(3):
 				try:
-					save_account_and_verify(mt5_number, password, self.settings.nickname, self.settings.export_directory)
+					save_account_and_verify(
+						mt5_number, password, self.settings.max_leverage,
+						self.settings.nickname, self.settings.export_directory,
+					)
 					break
 				except (OSError, ValueError):
 					continue
@@ -162,7 +168,7 @@ class WorkerManager:
 			return
 		self.jobs.update_status(job["id"], JobStatus.SUCCESS)
 		self.events.log_event("ACCOUNT_VERIFIED", job_id=job["id"], message="Report recovered for submitted job")
-		self.console.print(f"[green][RECOVERY] report/accounts.csv updated for MT5 {mt5_number}.[/green]")
+		self.console.print(f"[green][RECOVERY] reports/report.csv updated for MT5 {mt5_number}.[/green]")
 
 	async def _account_identifiers(self, page: Page) -> set[str]:
 		from pages.accounts_page import AccountsPage

@@ -69,6 +69,7 @@ class AccountsPage:
 
     async def select_demo(self) -> None:
         candidates = [
+            self.page.get_by_role("button", name=re.compile("^Demo$", re.I)),
             self.page.get_by_role("tab", name=re.compile("^Demo$", re.I)),
             self.page.get_by_text("Demo", exact=True),
         ]
@@ -80,6 +81,33 @@ class AccountsPage:
             except Exception:
                 continue
             await candidate.first.scroll_into_view_if_needed()
+            if await self._demo_is_selected(candidate.first):
+                return
             await candidate.first.click()
+            try:
+                await self.page.wait_for_function(
+                    """() => {
+                        const demo = [...document.querySelectorAll('button, [role="tab"]')]
+                            .find((element) => element.textContent.trim() === 'Demo');
+                        return !!demo && (
+                            demo.getAttribute('aria-pressed') === 'true' ||
+                            demo.getAttribute('aria-selected') === 'true' ||
+                            demo.getAttribute('data-state') === 'active'
+                        );
+                    }""",
+                    timeout=self.timeout_ms,
+                )
+            except Exception as error:
+                raise ValueError("DEMO_TAB_VALIDATION_FAILED") from error
             return
         raise LookupError("EXPECTED_ELEMENT_NOT_FOUND: Demo account tab")
+
+    async def _demo_is_selected(self, locator) -> bool:
+        for attribute in ("aria-pressed", "aria-selected", "data-state"):
+            try:
+                value = await locator.get_attribute(attribute)
+            except Exception:
+                continue
+            if value is not None:
+                return value.casefold() in {"true", "active"}
+        return False

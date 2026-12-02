@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from pages.open_account_page import CONTINUE_HOOK, ROW_CONTAINER, OpenAccountPage
+from pages.open_account_page import CONTINUE_HOOK, ROW_CONTAINER, SETUP_URL, OpenAccountPage
 
 ACCOUNT_TYPE_TITLES = ("Standard", "Standard Cent", "Pro", "Raw spread", "Zero")
 
@@ -151,6 +151,64 @@ def test_picker_rejects_when_standard_is_the_checked_row(tmp_path: Path) -> None
             form = OpenAccountPage(page, timeout_ms=4000, poll_ms=40, retries=10)
             assert await form.validate_account_type() is False
             assert await form.is_pro_selected() is False
+        finally:
+            await _close(playwright, browser)
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://my.exness.com/pa/new-account/mt5/pro/demo",
+        "https://my.exness.com/pa/new-account/platform/Pro/demo?server=demo",
+    ],
+)
+def test_setup_url_accepts_current_and_legacy_routes(url: str) -> None:
+    assert SETUP_URL.search(url)
+
+
+def test_submit_accepts_current_demo_button_label(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        playwright, browser, page = await _open(
+            tmp_path,
+            """<!DOCTYPE html>
+            <button data-testid="account-type-demo" aria-pressed="true">Demo</button>
+            <button id="submit">Create Demo account</button>
+            <script>
+              document.querySelector('#submit').addEventListener('click', () => {
+                document.body.dataset.submitted = 'true';
+              });
+            </script>""",
+        )
+        try:
+            form = OpenAccountPage(page, timeout_ms=4000)
+            await form.submit()
+            assert await page.locator("body").get_attribute("data-submitted") == "true"
+        finally:
+            await _close(playwright, browser)
+
+    asyncio.run(scenario())
+
+
+def test_submit_refuses_real_account_mode(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        playwright, browser, page = await _open(
+            tmp_path,
+            """<!DOCTYPE html>
+            <button data-testid="account-type-demo" aria-pressed="false">Demo</button>
+            <button id="submit">Create account</button>
+            <script>
+              document.querySelector('#submit').addEventListener('click', () => {
+                document.body.dataset.submitted = 'true';
+              });
+            </script>""",
+        )
+        try:
+            form = OpenAccountPage(page, timeout_ms=1000)
+            with pytest.raises(ValueError, match="DEMO_MODE_VALIDATION_FAILED"):
+                await form.submit()
+            assert await page.locator("body").get_attribute("data-submitted") is None
         finally:
             await _close(playwright, browser)
 

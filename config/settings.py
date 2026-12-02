@@ -18,17 +18,17 @@ class Settings(BaseModel):
     browser_channel: str = "chrome"
     browser_executable_path: Path | None = None
     database_path: Path = Path("./database/worker.db")
-    export_directory: Path = Path("./report")
+    export_directory: Path = Path("./reports")
     screenshot_directory: Path = Path("./screenshots")
     # Tunable account configuration: change these in `.env` (NICKNAME,
     # DEMO_DEPOSIT, MAX_LEVERAGE) to create differently configured accounts.
-    nickname: str = "NairaTrader 1.5M"
+    nickname: str = "NairaTrader 500K"
     account_mode: str = "DEMO"
     account_type: str = "PRO"
     platform: str = "MT5"
     currency: str = "NGN"
-    demo_deposit: int = 1_500_000
-    max_leverage: str = "1:100"
+    demo_deposit: int = 500_000
+    max_leverage: str = "1:50"
     password_prefix: str = "$Manager"
     max_password_digits: int = Field(default=5, ge=1)
     job_delay_min_seconds: int = Field(default=5, ge=0)

@@ -15,6 +15,7 @@ ROW_TITLE = _hook("account-row-title")
 ROW_RADIO = _hook("account-row-radio")
 ROW_RADIO_MARK = _hook("account-row-radio-mark")
 CONTINUE_HOOK = _hook("account-types-continue")
+SETUP_URL = re.compile(r"/pa/new-account/(?:mt5/|platform/)?pro/demo", re.I)
 
 
 class OpenAccountPage:
@@ -201,7 +202,7 @@ class OpenAccountPage:
             except Exception:
                 button = self.page.get_by_role("button", name=re.compile(r"^continue$|^next$", re.I)).last
         await self._scroll_and_click(button, "Continue control")
-        await self.page.wait_for_url(re.compile(r"/pa/new-account/mt5/pro/demo", re.I), timeout=self.timeout_ms)
+        await self.page.wait_for_url(SETUP_URL, timeout=self.timeout_ms)
 
     def _testid(self, name: str) -> Locator:
         # Matches both attribute spellings (data-test / data-testid).
@@ -654,6 +655,8 @@ class OpenAccountPage:
         return expected.casefold() in await self._field_value(await self._field(labels))
 
     async def submit(self) -> None:
+        if not await self._mode_is_demo():
+            raise ValueError("DEMO_MODE_VALIDATION_FAILED")
         # Captured DOM: <button type="submit" data-test="account-form-submit">
         # Prefer the stable hook over role-name matching.
         # Existence via non-blocking count(): the old wait_for(attached,
@@ -662,7 +665,9 @@ class OpenAccountPage:
         # before the click. count() answers immediately either way.
         hook = self.page.locator(_hook("account-form-submit"))
         if not await hook.count():
-            button = self.page.get_by_role("button", name=re.compile(r"^Create account$", re.I)).last
+            button = self.page.get_by_role(
+                "button", name=re.compile(r"^Create (?:Demo )?account$", re.I)
+            ).last
             await button.wait_for(state="visible", timeout=self.timeout_ms)
             await self._scroll_and_click(button, "Create account control")
             return

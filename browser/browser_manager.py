@@ -1,6 +1,7 @@
 import os
 import shutil
 import socket
+import sys
 import urllib.request
 from pathlib import Path
 
@@ -78,15 +79,32 @@ class BrowserManager:
     def _ensure_debugging(self) -> None:
         if _cdp_ok(self.cdp_endpoint):
             return
+        if sys.platform == "darwin":
+            fix = (
+                "On macOS, use zsh/Terminal (not PowerShell): run "
+                "`chmod +x tools/launch_chrome_debug.sh && ./tools/launch_chrome_debug.sh` "
+                "to open a SEPARATE debug Chrome window. Log in to Exness in that "
+                "window, keep it OPEN, then run `python3 main.py`."
+            )
+        elif sys.platform == "win32":
+            fix = (
+                "Fix: keep normal Chrome open, then in a NEW terminal run "
+                "`powershell -ExecutionPolicy Bypass -File tools/launch_chrome_debug.ps1` "
+                "to open a SEPARATE debug Chrome window, log in to Exness there, "
+                "and run `py main.py` again."
+            )
+        else:
+            fix = (
+                "Fix: start a separate Chrome instance with "
+                "`--remote-debugging-port=9222` and a dedicated `--user-data-dir`, "
+                "log in to Exness there, keep it open, and run `python3 main.py`."
+            )
         raise RuntimeError(
             f"Chrome CDP is unavailable at {self.cdp_endpoint}. "
             "Your normal Chrome is running WITHOUT --remote-debugging-port, so the "
             "worker cannot attach to it (Chrome does not allow adding debug mode "
             "to an already-running normal window). Your normal Chrome was left "
-            "untouched. Fix: keep it open, then in a NEW terminal run "
-            "powershell -ExecutionPolicy Bypass -File tools/launch_chrome_debug.ps1 "
-            "to open a SEPARATE debug Chrome window, log in to Exness there, "
-            "and run py main.py again."
+            f"untouched. {fix}"
         )
 
     async def _pick_page(self) -> Page:
