@@ -16,6 +16,7 @@ from database.repositories.job_repository import JobRepository
 from models.account import CreatedAccount
 from models.enums import BatchStatus, JobStatus, SessionStatus
 from pages.account_details_page import AccountDetailsPage
+from pages.nairatrader_pool_page import NairaTraderPoolPage, PoolPageError
 from services.csv_service import save_account_and_verify
 from services.encryption_service import EncryptionService
 from worker.job_processor import JobProcessor
@@ -61,6 +62,20 @@ class WorkerManager:
 		if unfinished:
 			self.console.print(f"[yellow][RECOVERY] {len(unfinished)} unfinished job(s) found.[/yellow]")
 		for job in unfinished:
+			if job["status"] == JobStatus.MIRRORING.value:
+				self.jobs.save_error(
+					job["id"],
+					"MIRROR_RECOVERY_REQUIRED",
+					"NairaTrader submission may have completed; inspect the pool before retrying.",
+					JobStatus.MANUAL_REVIEW,
+				)
+				self.events.log_event(
+					"MIRROR_RECOVERY_REQUIRED",
+					level="WARNING",
+					job_id=job["id"],
+					message="Automatic retry prevented to avoid duplicate pool entries",
+				)
+				continue
 			baseline = set(json.loads(job["baseline_accounts_json"] or "[]"))
 			result = reconcile(baseline, current)
 			if result.candidate is None:
@@ -68,6 +83,30 @@ class WorkerManager:
 				self.events.log_event("MANUAL_REVIEW_REQUIRED", level="WARNING", job_id=job["id"], message="Interrupted job could not be reconciled")
 				continue
 			if self.accounts.get_by_job(job["id"]):
+				self.jobs.save_error(
+					job["id"],
+					"MIRROR_RECOVERY_REQUIRED",
+					"An Exness account is recorded, but its NairaTrader mirror state is unknown.",
+					JobStatus.MANUAL_REVIEW,
+				)
+				continue
+			if job["status"] in {
+				JobStatus.SUBMITTING.value,
+				JobStatus.VERIFYING.value,
+				JobStatus.RECONCILING.value,
+			}:
+				self.jobs.save_error(
+					job["id"],
+					"MIRROR_RECOVERY_REQUIRED",
+					"An Exness account may have been created before interruption; inspect both sites before retrying.",
+					JobStatus.MANUAL_REVIEW,
+				)
+				self.events.log_event(
+					"MIRROR_RECOVERY_REQUIRED",
+					level="WARNING",
+					job_id=job["id"],
+					message="Automatic recovery stopped before a possible duplicate mirror submission",
+				)
 				continue
 			if not job["password_encrypted"]:
 				self.jobs.save_error(job["id"], "MANUAL_REVIEW_REQUIRED", "Recovered account has no stored password", JobStatus.MANUAL_REVIEW)
@@ -120,7 +159,12 @@ class WorkerManager:
 		# then write + verify the row with the stored password. The same
 		# report verification as a live run is never skipped.
 		if self.accounts.get_by_job(job["id"]):
-			self.jobs.update_status(job["id"], JobStatus.SUCCESS)
+			self.jobs.save_error(
+				job["id"],
+				"MIRROR_RECOVERY_REQUIRED",
+				"An Exness account is recorded, but its NairaTrader mirror state is unknown.",
+				JobStatus.MANUAL_REVIEW,
+			)
 			return
 		if not job["password_encrypted"] or not job["baseline_accounts_json"]:
 			return
@@ -140,7 +184,12 @@ class WorkerManager:
 		if existing is not None:
 			# Already recorded (possibly under another job): never duplicate.
 			if existing["job_id"] == job["id"]:
-				self.jobs.update_status(job["id"], JobStatus.SUCCESS)
+				self.jobs.save_error(
+					job["id"],
+					"MIRROR_RECOVERY_REQUIRED",
+					"An Exness account is recorded, but its NairaTrader mirror state is unknown.",
+					JobStatus.MANUAL_REVIEW,
+				)
 			return
 		try:
 			password = EncryptionService(self.settings.encryption_key).decrypt(job["password_encrypted"])
@@ -166,9 +215,21 @@ class WorkerManager:
 		except Exception as error:
 			self.console.print(f"[yellow][RECOVERY] Could not record job {job['id']}: {error}[/yellow]")
 			return
-		self.jobs.update_status(job["id"], JobStatus.SUCCESS)
-		self.events.log_event("ACCOUNT_VERIFIED", job_id=job["id"], message="Report recovered for submitted job")
-		self.console.print(f"[green][RECOVERY] reports/report.csv updated for MT5 {mt5_number}.[/green]")
+		self.jobs.save_error(
+			job["id"],
+			"MIRROR_RECOVERY_REQUIRED",
+			"Recovered account data; inspect NairaTrader before considering the job complete.",
+			JobStatus.MANUAL_REVIEW,
+		)
+		self.events.log_event(
+			"MIRROR_RECOVERY_REQUIRED",
+			level="WARNING",
+			job_id=job["id"],
+			message="Recovered account data; destination submission was not retried",
+		)
+		self.console.print(
+			"[yellow][RECOVERY] Account data recovered; inspect the NairaTrader pool before retrying.[/yellow]"
+		)
 
 	async def _account_identifiers(self, page: Page) -> set[str]:
 		from pages.accounts_page import AccountsPage
@@ -200,14 +261,23 @@ class WorkerManager:
 				waiting_displayed = True
 			await asyncio.sleep(self.settings.session_check_interval_seconds)
 
-	async def run_batch(self, page: Page, count: int) -> None:
+	async def run_batch(self, page: Page, count: int, pool_page: NairaTraderPoolPage) -> None:
 		batch_id = self.batches.create(count)
 		self.jobs.create_batch_jobs(batch_id, count)
 		self.batches.update_status(batch_id, BatchStatus.RUNNING)
-		processor = JobProcessor(self.database, self.settings, self.logger)
+		processor = JobProcessor(self.database, self.settings, self.logger, pool_page)
 		for _ in range(count):
 			job_id = self.jobs.claim_next_job(batch_id)
 			if job_id is None:
+				break
+			try:
+				await pool_page.ensure_account_size_available(self.settings.demo_deposit)
+			except PoolPageError as error:
+				self.jobs.save_error(job_id, error.code, error.code, JobStatus.PAUSED)
+				self.events.log_event(error.code, level="WARNING", job_id=job_id)
+				self.console.print(
+					"[yellow]NairaTrader pool form is unavailable; no new Exness account was created.[/yellow]"
+				)
 				break
 			status = await processor.process(page, job_id)
 			# Never log passwords/credentials: JobStatus only.

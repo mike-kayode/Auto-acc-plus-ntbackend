@@ -10,6 +10,7 @@ from browser.navigation import open_accounts_page
 from config.settings import Settings
 from database.connection import Database
 from database.repositories.event_repository import EventRepository
+from pages.nairatrader_pool_page import open_or_find_pool_page
 from services.logging_service import configure_logging
 from worker.worker_manager import WorkerManager
 
@@ -86,11 +87,14 @@ async def async_main() -> int:
         manager = WorkerManager(database, settings, console, logger)
         await manager.wait_for_authentication(page)
         await manager.recover_unfinished(page)
+        pool_page = await open_or_find_pool_page(page, settings.navigation_timeout_ms)
+        await pool_page.ensure_account_size_available(settings.demo_deposit)
+        console.print("[green][READY] NairaTrader MT5 pool form and account size detected.[/green]")
         count_text = await asyncio.to_thread(input, "Enter number of accounts: ")
         count = int(count_text)
         if count <= 0:
             raise ValueError("number of accounts must be greater than zero")
-        await manager.run_batch(page, count)
+        await manager.run_batch(page, count, pool_page)
         return 0
     except KeyboardInterrupt:
         console.print("[yellow]Shutdown requested. Current persisted state was left unchanged.[/yellow]")

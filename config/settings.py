@@ -21,7 +21,7 @@ class Settings(BaseModel):
     export_directory: Path = Path("./reports")
     screenshot_directory: Path = Path("./screenshots")
     # Tunable account configuration: change these in `.env` (NICKNAME,
-    # DEMO_DEPOSIT, MAX_LEVERAGE) to create differently configured accounts.
+    # DEMO_DEPOSIT, MAX_LEVERAGE, SORT_CODE) to configure each account.
     nickname: str = "NairaTrader 500K"
     account_mode: str = "DEMO"
     account_type: str = "PRO"
@@ -29,6 +29,7 @@ class Settings(BaseModel):
     currency: str = "NGN"
     demo_deposit: int = 500_000
     max_leverage: str = "1:50"
+    sort_code: str = ""
     password_prefix: str = "$Manager"
     max_password_digits: int = Field(default=5, ge=1)
     job_delay_min_seconds: int = Field(default=5, ge=0)
@@ -145,6 +146,7 @@ class Settings(BaseModel):
             "currency": "currency",
             "demo_deposit": "demo_deposit",
             "max_leverage": "max_leverage",
+            "sort_code": "sort_code",
             "password_prefix": "password_prefix",
             "max_password_digits": "max_password_digits",
             "job_delay_min_seconds": "job_delay_min_seconds",

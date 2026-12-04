@@ -107,7 +107,8 @@ def test_settings_load_from_env_file(tmp_path: Path):
     env_file = tmp_path / ".env"
     env_file.write_text(
         "ACCOUNT_TYPE=PRO\nTEST_MODE=false\n"
-        "NICKNAME=Custom Nick\nDEMO_DEPOSIT=250000\nMAX_LEVERAGE=1:500\n",
+        "NICKNAME=Custom Nick\nDEMO_DEPOSIT=250000\nMAX_LEVERAGE=1:500\n"
+        "SORT_CODE=sort-code-test\n",
         encoding="utf-8",
     )
     settings = Settings.from_env(env_file)
@@ -115,3 +116,4 @@ def test_settings_load_from_env_file(tmp_path: Path):
     assert settings.nickname == "Custom Nick"
     assert settings.demo_deposit == 250_000
     assert settings.max_leverage == "1:500"
+    assert settings.sort_code == "sort-code-test"

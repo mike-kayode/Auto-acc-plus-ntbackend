@@ -21,3 +21,10 @@ def test_reconcile_rejects_zero_or_multiple_new_accounts():
 def test_state_machine_does_not_allow_resubmit_from_uncertain_submission():
     assert can_transition(JobStatus.SUBMITTING, JobStatus.MANUAL_REVIEW)
     assert not can_transition(JobStatus.SUBMITTING, JobStatus.READY_TO_SUBMIT)
+
+
+def test_mirror_submission_has_no_automatic_retry_transition():
+    assert can_transition(JobStatus.RECONCILING, JobStatus.MIRRORING)
+    assert can_transition(JobStatus.MIRRORING, JobStatus.SUCCESS)
+    assert can_transition(JobStatus.MIRRORING, JobStatus.MANUAL_REVIEW)
+    assert not can_transition(JobStatus.MIRRORING, JobStatus.RECONCILING)

@@ -29,3 +29,16 @@ def test_database_initializes_and_enforces_foreign_keys(tmp_path):
     ))
     assert accounts.get_by_job(job_ids[0])["mt5_number"] == "203456781"
     database.close()
+
+
+def test_mirroring_jobs_remain_unfinished_for_manual_recovery(tmp_path):
+    database = Database(tmp_path / "worker.db")
+    database.initialize()
+    batches = BatchRepository(database)
+    jobs = JobRepository(database)
+    batch_id = batches.create(1)
+    job_id = jobs.create_batch_jobs(batch_id, 1)[0]
+    jobs.update_status(job_id, JobStatus.MIRRORING)
+
+    assert [job["id"] for job in jobs.get_unfinished()] == [job_id]
+    database.close()

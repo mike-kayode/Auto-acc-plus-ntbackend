@@ -50,9 +50,10 @@ Keep the key private and never commit `.env`.
 
 ## Account configuration
 
-These three `.env` keys control how the created demo accounts look and can be
+These `.env` keys control how the created demo accounts look and can be
 changed freely - everything else (`ACCOUNT_MODE=DEMO`, `ACCOUNT_TYPE=PRO`,
-`PLATFORM=MT5`, `CURRENCY=NGN`, `$Manager` + 5 digits password) stays fixed:
+`PLATFORM=MT5`, and `CURRENCY=NGN`) stays fixed. The MT5 password is generated
+by the NairaTrader pool form:
 
 ```dotenv
 # Any nickname for the accounts
@@ -62,11 +63,15 @@ DEMO_DEPOSIT=500000
 # Leverage - any option the Exness form offers, e.g. 1:50, 1:100, 1:500,
 # 1:1000, 1:2000 or 1:Unlimited
 MAX_LEVERAGE=1:50
+# Optional NairaTrader pool sort code
+SORT_CODE=
 ```
 
 The startup panel echoes the active values before any browser work starts, and
 invalid values (blank nickname, non-positive deposit, malformed leverage) fail
-fast at startup instead of halfway through a batch.
+fast at startup instead of halfway through a batch. `SORT_CODE` is optional;
+when configured, its value is entered in the NairaTrader pool form for every
+account and is not printed in startup output or logs.
 
 ## Run (real original Chrome - recommended)
 
@@ -116,6 +121,16 @@ The worker validates the fixed workflow configuration, opens the Exness trading 
 
 `TEST_MODE=true` is the default and prevents the final account-creation click after form validation. Set `TEST_MODE=false` only after inspecting the live DOM and completing controlled testing. Live mode requires a valid local `ENCRYPTION_KEY`.
 
+When live mode is enabled, the worker also detects or opens a second tab at the
+NairaTrader MT5 pool form. Log in to both sites manually in the same Chrome
+profile. Before creating an Exness demo account, the worker reads the password
+auto-generated in the NairaTrader pool form and stores it encrypted for recovery.
+It uses that same password in Exness and `reports/report.csv`, then submits the
+Exness MT5 login to NairaTrader without overwriting its generated password field.
+The password is never written to logs. A destination submission is attempted
+once; if the result cannot be confirmed, the job goes to manual review and is
+not retried automatically.
+
 ## Tests
 
 ```powershell
@@ -124,7 +139,7 @@ py -m pytest -q
 
 On macOS, use `python3 -m pytest -q`.
 
-The tests cover exact workflow configuration, `$Manager` plus five digits password generation, Fernet round trips, SQLite foreign keys, transactions, job claiming, verified-account persistence, state transitions, and zero/one/multiple-account reconciliation.
+The tests cover exact workflow configuration, generated-password transfer, Fernet round trips, SQLite foreign keys, transactions, job claiming, verified-account persistence, state transitions, and zero/one/multiple-account reconciliation.
 
 ## Local data
 
@@ -148,4 +163,4 @@ In launch mode the browser profile is stored locally under `browser_profile/goog
 
 ## Recovery and exports
 
-On startup, interrupted jobs are compared with their saved baseline. Exactly one new account can be recovered; zero or multiple candidates require manual review. After each creation, the new MT5 number, exact `$Manager` password, leverage, and nickname are appended to `reports/report.csv`; the file is reopened and verified before the job becomes `SUCCESS` or the next account starts. Missing accounts, missing passwords, or failed report verification stop the batch for manual review.
+On startup, interrupted jobs are compared with their saved baseline. Exactly one new account can be recovered; zero or multiple candidates require manual review. New accounts append the MT5 number, NairaTrader-generated password, leverage, and nickname to `reports/report.csv`; existing report rows are left unchanged. The file is reopened and verified before the job becomes `SUCCESS` or the next account starts. Missing accounts, missing passwords, or failed report verification stop the batch for manual review.

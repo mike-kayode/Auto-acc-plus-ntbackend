@@ -12,7 +12,8 @@ ALLOWED_TRANSITIONS: dict[JobStatus, set[JobStatus]] = {
 	JobStatus.READY_TO_SUBMIT: {JobStatus.SUBMITTING, JobStatus.MANUAL_REVIEW},
 	JobStatus.SUBMITTING: {JobStatus.VERIFYING, JobStatus.MANUAL_REVIEW, JobStatus.PAUSED},
 	JobStatus.VERIFYING: {JobStatus.RECONCILING, JobStatus.MANUAL_REVIEW, JobStatus.FAILED},
-	JobStatus.RECONCILING: {JobStatus.SUCCESS, JobStatus.MANUAL_REVIEW, JobStatus.FAILED},
+	JobStatus.RECONCILING: {JobStatus.MIRRORING, JobStatus.MANUAL_REVIEW, JobStatus.FAILED},
+	JobStatus.MIRRORING: {JobStatus.SUCCESS, JobStatus.MANUAL_REVIEW},
 }
 
 

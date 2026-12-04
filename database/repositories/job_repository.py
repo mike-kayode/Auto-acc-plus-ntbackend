@@ -67,6 +67,7 @@ class JobRepository:
         unfinished = (
             "CLAIMED", "PRECHECK", "BASELINE_CAPTURED", "OPENING_FORM", "CONFIGURING",
             "VALIDATING", "READY_TO_SUBMIT", "SUBMITTING", "VERIFYING", "RECONCILING",
+            "MIRRORING",
         )
         placeholders = ", ".join("?" for _ in unfinished)
         query = f"SELECT * FROM jobs WHERE status IN ({placeholders})"
